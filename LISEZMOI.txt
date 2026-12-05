@@ -1,0 +1,19 @@
+SITE HORACOM - MISE EN LIGNE
+1. Envoyez TOUT le contenu de ce dossier (index.html + dossier assets) a la racine de l'hebergement (public_html ou www).
+2. Gardez la structure : index.html doit rester a cote du dossier assets.
+3. Pour changer l'e-mail : remplacez "contact@horacom-ehr.com" par la nouvelle adresse dans index.html (donnees SEO, bouton contact en minuscules ET en majuscules, pied de page).
+4. Pour changer le nom de domaine dans les donnees SEO : remplacez "https://www.horacom-ehr.com" dans index.html.
+5. Mode nuit : automatique de 20 h a 6 h, heure du Benin.
+
+--- MISE À JOUR (version 2) ---
+- Équipe : section "L'équipe" à compléter dans index.html (cherchez [Prénom Nom] et [FONCTION]) ; ajoutez les photos dans assets/.
+- Les images des annonces (sauf 2 vidéos) sont chargées depuis l'ancien site ; téléchargez-les dans assets/ avant de couper l'ancien site.
+- Langue : français par défaut, anglais automatique si le téléphone est en anglais (test : ?lang=en).
+- Réservation de guide et programme partenaire : le formulaire ouvre WhatsApp avec un message prérempli.
+
+--- VERSION 3 ---
+- Affiche partenaire : assets/affiche-partenaire.jpg (fenêtre fermable, affichée une fois par visite).
+- Photos du patrimoine : déjà intégrées dans assets/patrimoine/ (7 fichiers).
+- E-mail professionnel : Contact@horacom.co (déjà dans le site et l'affiche).
+
+- v3.1 : annonces limitées aux 2 biens vidéo (lac Toho, Godomey). Les autres seront gérés via le futur dashboard.
