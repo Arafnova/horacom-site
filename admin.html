@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Espace biens · HORACOM</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<style>
+:root{--rouge:#D6182F;--ardoise:#2F3A45;--fond:#F6F5F3;--ligne:#D9DDE1;--ok:#1E7A4C;--txt:#1F2933}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--fond);color:var(--txt)}
+h1,h2{font-family:Georgia,"Times New Roman",serif;font-weight:500;color:var(--ardoise);margin:0 0 .4em}
+header{background:var(--ardoise);color:#fff;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+header b{letter-spacing:.14em;font-size:14px}
+header button{background:transparent;color:#fff;border:1px solid #ffffff66}
+main{max-width:860px;margin:0 auto;padding:18px}
+.carte{background:#fff;border:1px solid var(--ligne);border-radius:10px;padding:18px;margin-bottom:16px}
+label{display:block;font-weight:600;margin:14px 0 5px;font-size:14px}
+label small{font-weight:400;color:#6B7680}
+input[type=text],input[type=email],input[type=password],input[type=number],input[type=url],select,textarea{width:100%;padding:11px 12px;border:1px solid #BCC3CA;border-radius:8px;font:inherit;background:#fff}
+textarea{resize:vertical}
+.l2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:560px){.l2{grid-template-columns:1fr}}
+button,.btn{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--ardoise);background:#fff;color:var(--ardoise);padding:9px 14px}
+button.p{background:var(--rouge);border-color:var(--rouge);color:#fff;font-weight:600}
+button.d{border-color:#B42318;color:#B42318}
+button:disabled{opacity:.55;cursor:wait}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:14px}
+.bien{display:flex;gap:14px;align-items:center;padding:12px 0;border-top:1px solid var(--ligne)}
+.bien:first-child{border-top:0}
+.bien img{width:84px;height:64px;object-fit:cover;border-radius:6px;background:#E5E7EA;flex:none}
+.bien .inf{flex:1;min-width:0}
+.bien .inf b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bien .inf span{font-size:13px;color:#5B6670}
+.act{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.act button{padding:6px 10px;font-size:14px}
+.pastille{display:inline-block;font-size:12px;border-radius:99px;padding:2px 9px;margin-left:6px}
+.on{background:#E3F4EA;color:var(--ok)}.off{background:#EEE;color:#555}
+.msg{padding:11px 14px;border-radius:8px;margin-bottom:14px}
+.msg.ok{background:#E3F4EA;color:var(--ok)}.msg.err{background:#FDE7E9;color:#B42318}
+.modes{display:flex;gap:18px}.modes label{margin:0;font-weight:500;display:flex;gap:6px;align-items:center}
+.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin-top:8px}
+.ph{border:1px solid var(--ligne);border-radius:8px;padding:6px;font-size:13px;background:#fff}
+.ph img{width:100%;height:84px;object-fit:cover;border-radius:5px;display:block;margin-bottom:5px}
+.ph label{margin:2px 0;font-weight:500;font-size:13px;display:flex;gap:5px;align-items:center}
+.cache{display:none}
+.vide{color:#6B7680;text-align:center;padding:26px 0}
+</style>
+</head>
+<body>
+<header><b>HORACOM · ESPACE BIENS</b><button id="btn-out" class="cache">Déconnexion</button></header>
+<main>
+  <div id="msg"></div>
+
+  <section id="v-login" class="carte cache">
+    <h1>Connexion</h1>
+    <label for="em">Adresse e-mail</label>
+    <input type="email" id="em" autocomplete="username">
+    <label for="pw">Mot de passe</label>
+    <input type="password" id="pw" autocomplete="current-password">
+    <p><button class="p" id="btn-in">Se connecter</button></p>
+  </section>
+
+  <section id="v-liste" class="cache">
+    <div class="bar"><h1 style="margin:0">Mes biens</h1><button class="p" id="btn-new">+ Ajouter un bien</button></div>
+    <div class="carte" id="liste"></div>
+  </section>
+
+  <section id="v-form" class="cache">
+    <div class="bar"><h1 style="margin:0" id="f-titre">Nouveau bien</h1><button id="btn-back">← Retour</button></div>
+    <form id="f" class="carte" autocomplete="off">
+      <div class="modes">
+        <label><input type="radio" name="mode" value="vente" checked> À vendre</label>
+        <label><input type="radio" name="mode" value="location"> À louer</label>
+      </div>
+      <label for="titre">Titre (français) *</label><input type="text" id="titre" maxlength="120" required>
+      <label for="titre_en">Titre (anglais) <small>facultatif, sinon le français est repris</small></label><input type="text" id="titre_en" maxlength="120">
+      <label for="cat">Catégorie *</label><select id="cat" required></select>
+      <label for="loc">Localisation *</label><input type="text" id="loc" maxlength="120" required placeholder="ex. Fidjrossè, Cotonou">
+      <div class="l2">
+        <div><label for="ville">Ville <small>facultatif</small></label><input type="text" id="ville" list="dl-ville" maxlength="80"><datalist id="dl-ville"></datalist></div>
+        <div><label for="dept">Département <small>facultatif</small></label><input type="text" id="dept" list="dl-dept" maxlength="40"><datalist id="dl-dept"></datalist></div>
+      </div>
+      <div class="l2">
+        <div><label for="prix">Prix en FCFA *</label><input type="text" id="prix" inputmode="numeric" required placeholder="ex. 25000000"></div>
+        <div><label for="unite">Période du prix</label>
+          <select id="unite"><option value="">Aucune (prix total)</option><option value="nuit">par nuitée</option><option value="mois">par mois</option><option value="an">par an</option></select></div>
+      </div>
+      <div class="l2">
+        <div><label for="ch">Chambres <small>facultatif</small></label><input type="number" id="ch" min="0" max="99"></div>
+        <div><label for="sdb">Salles de bain <small>facultatif</small></label><input type="number" id="sdb" min="0" max="99"></div>
+      </div>
+      <div class="l2">
+        <div><label for="sup_n">Superficie <small>facultatif</small></label><input type="text" id="sup_n" inputmode="decimal" placeholder="ex. 600 ou 1,5"></div>
+        <div><label for="sup_u">Unité</label><select id="sup_u"><option value="m2">mètres carrés (m²)</option><option value="ha">hectares (ha)</option></select></div>
+      </div>
+      <label for="desc">Description (français)</label><textarea id="desc" rows="6" maxlength="1500"></textarea>
+      <label for="desc_en">Description (anglais) <small>facultatif</small></label><textarea id="desc_en" rows="4" maxlength="1500"></textarea>
+
+      <label>Photos <small>jusqu'à 12, redimensionnées automatiquement</small></label>
+      <div class="photos" id="photos"></div>
+      <input type="file" id="fichiers" accept="image/jpeg,image/png,image/webp" multiple style="margin-top:10px">
+
+      <label for="video_link">Visite vidéo : lien YouTube <small>le plus simple</small></label>
+      <input type="url" id="video_link" placeholder="https://www.youtube.com/watch?v=…">
+      <label for="video_file">ou fichier vidéo <small>mp4 ou webm, 50 Mo maximum</small></label>
+      <input type="file" id="video_file" accept="video/mp4,video/webm">
+      <label id="lab-vrem" class="cache" style="font-weight:500"><input type="checkbox" id="video_remove"> Retirer la vidéo actuelle</label>
+
+      <p style="margin-top:20px"><button class="p" id="btn-save" type="submit">Enregistrer</button></p>
+    </form>
+  </section>
+</main>
+
+<script>
+/* ---- Réglages Supabase (clé publique : sans danger, les droits sont limités par la base) ---- */
+var SB_URL = 'https://lxipwktkptzzrhmvwxll.supabase.co';
+var SB_KEY = 'sb_publishable_LyLUi-RoIL0b5BdqRjTVDg_7__NJa1B';
+var BUCKET = 'biens', MAXPH = 12;
+
+var CATS=[['parcelle','Domaines / Parcelles'],['villa','Villas / Maisons'],['meuble','Villas / Appartements meublés'],['immeuble','Immeubles'],['bureau','Halls / Bureaux'],['fete','Espaces de fêtes'],['entrepot','Entrepôts / Magasins'],['station','Stations-service'],['promo','Promotions immobilières']];
+var VILLES=['Cotonou','Abomey-Calavi','Porto-Novo','Parakou','Djougou','Bohicon','Abomey','Natitingou','Lokossa','Ouidah','Sèmè-Kpodji','Savalou','Kandi','Malanville','Dassa-Zoumè','Pobè','Allada','Comè','Grand-Popo','Godomey','Akassato','Fidjrossè','Agla','Akpakpa','Cocotomey','Pahou','Cococodji','Haie Vive','Ste Rita'];
+var DEPTS=['Littoral','Atlantique','Ouémé','Plateau','Zou','Collines','Mono','Couffo','Borgou','Alibori','Atacora','Donga'];
+var UNITES={nuit:{fr:'/ nuitée',en:'/ night'},mois:{fr:'/ mois',en:'/ month'},an:{fr:'/ an',en:'/ year'}};
+
+var sb = window.supabase.createClient(SB_URL, SB_KEY);
+var $ = function(id){return document.getElementById(id)};
+var biens = [], cur = null, photos = [];   // photos : {url, fichier?, retire}
+
+function msg(t, type){ $('msg').innerHTML = t ? '<div class="msg '+(type||'ok')+'">'+esc(t)+'</div>' : ''; if(t) window.scrollTo(0,0) }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]}) }
+function vue(n){ ['v-login','v-liste','v-form'].forEach(function(v){ $(v).classList.toggle('cache', v!==n) }); $('btn-out').classList.toggle('cache', n==='v-login') }
+function prixFmt(n){ return Number(n||0).toLocaleString('fr-FR').replace(/\u202f/g,' ')+' FCFA' }
+
+/* ---- Connexion ---- */
+$('btn-in').onclick = async function(){
+  msg('');
+  var r = await sb.auth.signInWithPassword({email:$('em').value.trim(), password:$('pw').value});
+  if(r.error){ msg('Connexion impossible : e-mail ou mot de passe incorrect.','err'); return }
+  charger();
+};
+$('btn-out').onclick = async function(){ await sb.auth.signOut(); vue('v-login') };
+
+async function demarrer(){
+  var s = await sb.auth.getSession();
+  if(s.data.session) charger(); else vue('v-login');
+}
+
+/* ---- Liste ---- */
+async function charger(){
+  var r = await sb.from('biens').select('id,publie,data,created_at').order('created_at',{ascending:false});
+  if(r.error){ msg('Lecture impossible : '+r.error.message,'err'); return }
+  biens = r.data; vue('v-liste'); afficher();
+}
+function afficher(){
+  if(!biens.length){ $('liste').innerHTML='<div class="vide">Aucun bien pour le moment.<br>Cliquez sur « Ajouter un bien ».</div>'; return }
+  $('liste').innerHTML = biens.map(function(b){
+    var d=b.data, im=d.img||(d.imgs&&d.imgs[0])||'';
+    return '<div class="bien"><img src="'+esc(im)+'" alt="" onerror="this.style.visibility=\'hidden\'">'
+      +'<div class="inf"><b>'+esc(d.t&&d.t.fr)+'<span class="pastille '+(b.publie?'on':'off')+'">'+(b.publie?'visible':'masqué')+'</span></b>'
+      +'<span>'+esc(d.loc)+' · '+prixFmt(d.prix)+(d.mode==='location'?' (location)':'')+'</span></div>'
+      +'<div class="act"><button data-a="edit" data-id="'+esc(b.id)+'">Modifier</button>'
+      +'<button data-a="tog" data-id="'+esc(b.id)+'">'+(b.publie?'Masquer':'Afficher')+'</button>'
+      +'<button class="d" data-a="del" data-id="'+esc(b.id)+'">Supprimer</button></div></div>';
+  }).join('');
+}
+$('liste').onclick = async function(e){
+  var bt = e.target.closest('button'); if(!bt) return;
+  var id = bt.dataset.id, b = biens.find(function(x){return x.id===id});
+  if(bt.dataset.a==='edit') ouvrirForm(b);
+  if(bt.dataset.a==='tog'){
+    var r = await sb.from('biens').update({publie:!b.publie}).eq('id',id);
+    if(r.error) msg('Erreur : '+r.error.message,'err'); else { msg(b.publie?'Bien masqué.':'Bien visible sur le site.'); charger() }
+  }
+  if(bt.dataset.a==='del'){
+    if(!confirm('Supprimer définitivement ce bien et ses fichiers ?')) return;
+    await supprimerFichiers(b);
+    var r2 = await sb.from('biens').delete().eq('id',id);
+    if(r2.error) msg('Erreur : '+r2.error.message,'err'); else { msg('Bien supprimé.'); charger() }
+  }
+};
+
+/* ---- Fichiers ---- */
+function chemin(url){ var m = url && url.indexOf('/storage/v1/object/public/'+BUCKET+'/')>-1 ? url.split('/storage/v1/object/public/'+BUCKET+'/')[1] : null; return m }
+async function supprimerFichiers(b){
+  var d=b.data, liste=(d.imgs||[]).concat([d.video]).map(chemin).filter(Boolean);
+  if(liste.length) await sb.storage.from(BUCKET).remove(liste);
+}
+function reduire(fichier){
+  return new Promise(function(ok,ko){
+    var img=new Image(), u=URL.createObjectURL(fichier);
+    img.onload=function(){
+      var M=1600, k=Math.min(1,M/Math.max(img.width,img.height)), c=document.createElement('canvas');
+      c.width=Math.round(img.width*k); c.height=Math.round(img.height*k);
+      c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+      URL.revokeObjectURL(u);
+      c.toBlob(function(b){ b?ok(b):ko(new Error('photo illisible')) },'image/jpeg',0.82);
+    };
+    img.onerror=function(){ ko(new Error('photo illisible')) }; img.src=u;
+  });
+}
+function nomFichier(ext){ return Date.now().toString(36)+Math.random().toString(36).slice(2,8)+'.'+ext }
+async function envoyer(id, blob, ext, type){
+  var p = id+'/'+nomFichier(ext);
+  var r = await sb.storage.from(BUCKET).upload(p, blob, {contentType:type, upsert:false});
+  if(r.error) throw new Error(r.error.message);
+  return SB_URL+'/storage/v1/object/public/'+BUCKET+'/'+p;
+}
+
+/* ---- Formulaire ---- */
+$('cat').innerHTML = '<option value="">— Choisir —</option>'+CATS.map(function(c){return '<option value="'+c[0]+'">'+c[1]+'</option>'}).join('');
+$('dl-ville').innerHTML = VILLES.map(function(v){return '<option value="'+esc(v)+'">'}).join('');
+$('dl-dept').innerHTML = DEPTS.map(function(v){return '<option value="'+esc(v)+'">'}).join('');
+$('btn-new').onclick = function(){ ouvrirForm(null) };
+$('btn-back').onclick = function(){ msg(''); vue('v-liste') };
+
+function ouvrirForm(b){
+  msg(''); cur=b; var d=b?b.data:{};
+  $('f').reset();
+  $('f-titre').textContent = b?'Modifier le bien':'Nouveau bien';
+  document.querySelector('input[name=mode][value='+(d.mode==='location'?'location':'vente')+']').checked=true;
+  $('titre').value=(d.t&&d.t.fr)||''; $('titre_en').value=(d.t&&d.t.en&&d.t.en!==d.t.fr)?d.t.en:'';
+  $('cat').value=d.cat||''; $('loc').value=d.loc||''; $('ville').value=(d.v&&d.v!==d.loc)?d.v:''; $('dept').value=d.d||'';
+  $('prix').value=d.prix||'';
+  var uk=''; if(d.unite){ Object.keys(UNITES).forEach(function(k){ if(UNITES[k].fr===d.unite.fr) uk=k }) }
+  $('unite').value=uk;
+  $('ch').value=d.ch==null?'':d.ch; $('sdb').value=d.sdb==null?'':d.sdb;
+  $('sup_n').value=d.sup?String(d.sup.n).replace('.',','):''; $('sup_u').value=d.sup&&d.sup.u==='ha'?'ha':'m2';
+  $('desc').value=(d.desc&&d.desc.fr)||''; $('desc_en').value=(d.desc&&d.desc.en&&d.desc.en!==d.desc.fr)?d.desc.en:'';
+  var imgs=(d.imgs&&d.imgs.length)?d.imgs:(d.img?[d.img]:[]);
+  photos = imgs.map(function(u){ return {url:u, principale:u===d.img, retire:false} });
+  if(photos.length && !photos.some(function(p){return p.principale})) photos[0].principale=true;
+  var v=d.video||''; var interne=!!chemin(v)||/\.(mp4|webm)(\?|$)/i.test(v);
+  $('video_link').value = (v && !interne && v.charAt(0)!=='#') ? v : '';
+  $('lab-vrem').classList.toggle('cache', !v);
+  dessinerPhotos(); vue('v-form'); window.scrollTo(0,0);
+}
+function dessinerPhotos(){
+  $('photos').innerHTML = photos.map(function(p,i){
+    return '<div class="ph"><img src="'+esc(p.apercu||p.url)+'" alt="">'
+      +'<label><input type="radio" name="princ" value="'+i+'" '+(p.principale?'checked':'')+'> Principale</label>'
+      +'<label><input type="checkbox" data-r="'+i+'" '+(p.retire?'checked':'')+'> Retirer</label></div>';
+  }).join('');
+}
+$('photos').onchange = function(e){
+  if(e.target.name==='princ'){ photos.forEach(function(p,i){ p.principale = (i===+e.target.value) }) }
+  if(e.target.dataset.r!==undefined){ photos[+e.target.dataset.r].retire = e.target.checked }
+};
+$('fichiers').onchange = function(){
+  var actifs = photos.filter(function(p){return !p.retire}).length;
+  Array.prototype.forEach.call($('fichiers').files, function(f){
+    if(actifs>=MAXPH) return;
+    photos.push({fichier:f, apercu:URL.createObjectURL(f), principale:false, retire:false}); actifs++;
+  });
+  if(!photos.some(function(p){return p.principale&&!p.retire})){ var p0=photos.find(function(p){return !p.retire}); if(p0) p0.principale=true }
+  $('fichiers').value=''; dessinerPhotos();
+};
+
+$('f').onsubmit = async function(e){
+  e.preventDefault(); msg('');
+  var btn=$('btn-save'); btn.disabled=true; btn.textContent='Enregistrement…';
+  try{
+    var prix = parseInt(($('prix').value||'').replace(/\D/g,''),10)||0;
+    if(!$('titre').value.trim()) throw new Error('Le titre est obligatoire.');
+    if(!$('cat').value) throw new Error('Choisissez une catégorie.');
+    if(!$('loc').value.trim()) throw new Error('La localisation est obligatoire.');
+    if(prix<=0) throw new Error('Indiquez un prix en FCFA.');
+    var link=$('video_link').value.trim();
+    if(link && !/^https?:\/\//i.test(link)) throw new Error('Le lien vidéo doit commencer par https://');
+    var supRaw=$('sup_n').value.replace(/[\s\u202f\u00a0]/g,'').replace(',','.');
+    if(supRaw!=='' && (isNaN(supRaw)||+supRaw<=0)) throw new Error('La superficie doit être un nombre positif.');
+    var vf=$('video_file').files[0];
+    if(vf && vf.size>52428800) throw new Error('La vidéo dépasse 50 Mo. Utilisez plutôt un lien YouTube.');
+
+    var id = cur ? cur.id : 'b'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+    var ancien = cur ? cur.data : {};
+
+    /* photos : envoi des nouvelles, suppression de celles retirées */
+    var finales=[], princ='', aSupprimer=[];
+    for(var i=0;i<photos.length;i++){
+      var p=photos[i];
+      if(p.retire){ var c=chemin(p.url); if(c) aSupprimer.push(c); continue }
+      var url=p.url;
+      if(p.fichier){ btn.textContent='Envoi photo '+(i+1)+'…'; url=await envoyer(id, await reduire(p.fichier), 'jpg', 'image/jpeg') }
+      finales.push(url); if(p.principale) princ=url;
+    }
+    finales=finales.slice(0,MAXPH); if(!princ) princ=finales[0]||'';
+
+    /* vidéo */
+    var video = ancien.video||null;
+    if($('video_remove').checked){ var cv=chemin(video); if(cv) aSupprimer.push(cv); video=null }
+    if(vf){
+      btn.textContent='Envoi vidéo…';
+      var cv2=chemin(video); if(cv2) aSupprimer.push(cv2);
+      video=await envoyer(id, vf, /webm$/i.test(vf.name)?'webm':'mp4', vf.type||'video/mp4');
+    } else if(link){ var cv3=chemin(video); if(cv3) aSupprimer.push(cv3); video=link }
+
+    var titre=$('titre').value.trim(), desc=$('desc').value.trim(), descEn=$('desc_en').value.trim();
+    var data={
+      cat:$('cat').value, mode:document.querySelector('input[name=mode]:checked').value,
+      t:{fr:titre, en:$('titre_en').value.trim()||titre},
+      loc:$('loc').value.trim(), v:$('ville').value.trim()||$('loc').value.trim(), d:$('dept').value.trim(),
+      prix:prix, unite:UNITES[$('unite').value]||null,
+      ch:$('ch').value!==''?+$('ch').value:null, sdb:$('sdb').value!==''?+$('sdb').value:null,
+      sup:supRaw!==''?{n:Math.round(+supRaw*100)/100,u:$('sup_u').value}:null,
+      desc:desc?{fr:desc,en:descEn||desc}:null,
+      img:princ, imgs:finales, video:video
+    };
+    var r = cur
+      ? await sb.from('biens').update({data:data}).eq('id',id)
+      : await sb.from('biens').insert({id:id, publie:true, data:data});
+    if(r.error) throw new Error(r.error.message);
+    if(aSupprimer.length) await sb.storage.from(BUCKET).remove(aSupprimer);
+    msg(cur?'Bien modifié.':'Bien ajouté. Il est visible sur le site.');
+    await charger();
+  }catch(err){ msg(err.message||'Une erreur est survenue.','err') }
+  btn.disabled=false; btn.textContent='Enregistrer';
+};
+
+demarrer();
+</script>
+</body>
+</html>
