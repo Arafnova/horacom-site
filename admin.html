@@ -45,6 +45,11 @@ button:disabled{opacity:.55;cursor:wait}
 .ph img{width:100%;height:84px;object-fit:cover;border-radius:5px;display:block;margin-bottom:5px}
 .ph label{margin:2px 0;font-weight:500;font-size:13px;display:flex;gap:5px;align-items:center}
 .cache{display:none}
+table.st{width:100%;border-collapse:collapse;font-size:15px}
+table.st th,table.st td{text-align:right;padding:8px 6px;border-top:1px solid var(--ligne)}
+table.st th:first-child,table.st td:first-child{text-align:left}
+table.st th{border-top:0;color:#5B6670;font-weight:600;font-size:13px}
+.gros{font-size:30px;font-family:Georgia,serif;color:var(--ardoise)}
 .vide{color:#6B7680;text-align:center;padding:26px 0}
 </style>
 </head>
@@ -63,8 +68,20 @@ button:disabled{opacity:.55;cursor:wait}
   </section>
 
   <section id="v-liste" class="cache">
-    <div class="bar"><h1 style="margin:0">Mes biens</h1><button class="p" id="btn-new">+ Ajouter un bien</button></div>
+    <div class="bar"><h1 style="margin:0">Mes biens</h1><div class="act"><button id="btn-stats">Statistiques</button><button class="p" id="btn-new">+ Ajouter un bien</button></div></div>
     <div class="carte" id="liste"></div>
+  </section>
+
+
+  <section id="v-stats" class="cache">
+    <div class="bar"><h1 style="margin:0">Statistiques</h1><button id="btn-back2">← Retour</button></div>
+    <div class="carte">
+      <label for="periode" style="margin-top:0">Période</label>
+      <select id="periode"><option value="7">7 derniers jours</option><option value="30" selected>30 derniers jours</option><option value="90">90 derniers jours</option><option value="0">Depuis le début</option></select>
+    </div>
+    <div class="carte"><h2>Visites du site</h2><div id="st-site"></div></div>
+    <div class="carte"><h2>Annonces</h2><div id="st-biens"></div>
+      <p style="font-size:13px;color:#6B7680;margin:12px 0 0">« Vues » : annonce affichée à l'écran. « WhatsApp » : clics sur « Me renseigner ». « Partages » : clics sur « Partager ». Un visiteur compte une fois par jour. Vos propres visites ne sont pas comptées sur cet ordinateur.</p></div>
   </section>
 
   <section id="v-form" class="cache">
@@ -130,7 +147,7 @@ var biens = [], cur = null, photos = [];   // photos : {url, fichier?, retire}
 
 function msg(t, type){ $('msg').innerHTML = t ? '<div class="msg '+(type||'ok')+'">'+esc(t)+'</div>' : ''; if(t) window.scrollTo(0,0) }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]}) }
-function vue(n){ ['v-login','v-liste','v-form'].forEach(function(v){ $(v).classList.toggle('cache', v!==n) }); $('btn-out').classList.toggle('cache', n==='v-login') }
+function vue(n){ ['v-login','v-liste','v-form','v-stats'].forEach(function(v){ $(v).classList.toggle('cache', v!==n) }); $('btn-out').classList.toggle('cache', n==='v-login') }
 function prixFmt(n){ return Number(n||0).toLocaleString('fr-FR').replace(/\u202f/g,' ')+' FCFA' }
 
 /* ---- Connexion ---- */
@@ -138,13 +155,14 @@ $('btn-in').onclick = async function(){
   msg('');
   var r = await sb.auth.signInWithPassword({email:$('em').value.trim(), password:$('pw').value});
   if(r.error){ msg('Connexion impossible : e-mail ou mot de passe incorrect.','err'); return }
+  try{localStorage.setItem('hc_admin','1')}catch(e){}
   charger();
 };
 $('btn-out').onclick = async function(){ await sb.auth.signOut(); vue('v-login') };
 
 async function demarrer(){
   var s = await sb.auth.getSession();
-  if(s.data.session) charger(); else vue('v-login');
+  if(s.data.session){ try{localStorage.setItem('hc_admin','1')}catch(e){} charger() } else vue('v-login');
 }
 
 /* ---- Liste ---- */
@@ -317,6 +335,32 @@ $('f').onsubmit = async function(e){
   }catch(err){ msg(err.message||'Une erreur est survenue.','err') }
   btn.disabled=false; btn.textContent='Enregistrer';
 };
+
+/* ---- Statistiques ---- */
+$('btn-stats').onclick = function(){ msg(''); vue('v-stats'); stats() };
+$('btn-back2').onclick = function(){ vue('v-liste') };
+$('periode').onchange = stats;
+function nb(n){ return Number(n||0).toLocaleString('fr-FR') }
+async function stats(){
+  $('st-site').innerHTML = $('st-biens').innerHTML = '<div class="vide">Chargement…</div>';
+  var jours = +$('periode').value, depuis = null;
+  if(jours){ var d=new Date(); d.setDate(d.getDate()-jours); depuis=d.toISOString().slice(0,10) }
+  var q1 = sb.from('visites_jour').select('jour,page,n').limit(20000);
+  var q2 = sb.from('vues_jour').select('jour,bien_id,type,n').limit(20000);
+  if(depuis){ q1=q1.gte('jour',depuis); q2=q2.gte('jour',depuis) }
+  var rs = await Promise.all([q1,q2]);
+  if(rs[0].error||rs[1].error){ msg('Lecture impossible : '+(rs[0].error||rs[1].error).message,'err'); return }
+  var total=0, pages={};
+  rs[0].data.forEach(function(r){ total+=r.n; pages[r.page]=(pages[r.page]||0)+r.n });
+  var noms={index:'Accueil',biens:'Annonces',visites:'Visites vidéo',patrimoine:'Patrimoine',equipe:'Équipe',partenaires:'Partenaires',contact:'Contact'};
+  var lp = Object.keys(pages).sort(function(a,b){return pages[b]-pages[a]});
+  $('st-site').innerHTML = '<div class="gros">'+nb(total)+'</div><div style="color:#5B6670;margin-bottom:8px">visites de pages</div>'
+    + (lp.length ? '<table class="st"><tr><th>Page</th><th>Visites</th></tr>'+lp.map(function(p){return '<tr><td>'+esc(noms[p]||p)+'</td><td>'+nb(pages[p])+'</td></tr>'}).join('')+'</table>' : '<div class="vide">Aucune visite enregistrée sur la période.</div>');
+  var par={};
+  rs[1].data.forEach(function(r){ var o=par[r.bien_id]||(par[r.bien_id]={v:0,w:0,s:0}); o[r.type]+=r.n });
+  var lb = biens.map(function(b){ var o=par[b.id]||{v:0,w:0,s:0}; return {t:(b.data.t&&b.data.t.fr)||b.id, v:o.v, w:o.w, s:o.s} }).sort(function(a,b){return b.v-a.v});
+  $('st-biens').innerHTML = lb.length ? '<table class="st"><tr><th>Annonce</th><th>Vues</th><th>WhatsApp</th><th>Partages</th></tr>'+lb.map(function(o){return '<tr><td>'+esc(o.t)+'</td><td>'+nb(o.v)+'</td><td>'+nb(o.w)+'</td><td>'+nb(o.s)+'</td></tr>'}).join('')+'</table>' : '<div class="vide">Aucune annonce.</div>';
+}
 
 demarrer();
 </script>

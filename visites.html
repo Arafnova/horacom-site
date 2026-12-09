@@ -593,8 +593,9 @@ footer nav.fn a{border:0;padding:0}
   rendre();
   /* Les biens publiés depuis le tableau de bord remplacent la liste de secours */
   if(window.fetch&&(el.grille||el.une)){
-    fetch('api/biens.php',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(l){
-      if(Array.isArray(l)){BIENS=l;prep(BIENS);rendre()}
+    var SBU='https://lxipwktkptzzrhmvwxll.supabase.co',SBK='sb_publishable_LyLUi-RoIL0b5BdqRjTVDg_7__NJa1B';
+    fetch(SBU+'/rest/v1/biens?select=id,data&publie=eq.true&order=created_at.desc',{cache:'no-store',headers:{apikey:SBK,Authorization:'Bearer '+SBK}}).then(function(r){return r.ok?r.json():null}).then(function(rows){
+      if(Array.isArray(rows)&&rows.length){var l=rows.map(function(x){var d=x.data||{};d.id=x.id;return d});BIENS=l;prep(BIENS);rendre()}
     }).catch(function(){});
   }
   /* Lecture d'une visite vidéo (fichier ou lien YouTube) */
@@ -724,11 +725,18 @@ footer nav.fn a{border:0;padding:0}
     window.addEventListener('scroll',maj,{passive:true});maj();
     top.addEventListener('click',function(){window.scrollTo({top:0,behavior:window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})});
   })();
+  /* ---------- Compteurs (Supabase) : une fois par jour et par visiteur, sans cookie ---------- */
+  window.hcRpc=function(fn,args,key){try{
+    if(navigator.webdriver||/bot|crawl|spider|slurp|headless|lighthouse|preview|monitor/i.test(navigator.userAgent||''))return;
+    var k='hc_'+new Date().toISOString().slice(0,10)+'_'+key;
+    try{if(localStorage.getItem(k))return;localStorage.setItem(k,'1')}catch(e){}
+    fetch('https://lxipwktkptzzrhmvwxll.supabase.co/rest/v1/rpc/'+fn,{method:'POST',keepalive:true,headers:{'Content-Type':'application/json',apikey:'sb_publishable_LyLUi-RoIL0b5BdqRjTVDg_7__NJa1B',Authorization:'Bearer sb_publishable_LyLUi-RoIL0b5BdqRjTVDg_7__NJa1B'},body:JSON.stringify(args)}).catch(function(){});
+  }catch(e){}};
   /* ---------- Vues par annonce (sans cookie ; ignoré pour l'administrateur) ---------- */
   var admV=false;try{admV=localStorage.getItem('hc_admin')==='1'}catch(e){}
   var envoyes={};
   function pinguer(id,t){var k=id+'|'+t;if(admV||envoyes[k]||!window.fetch)return;envoyes[k]=1;
-    try{var fd=new URLSearchParams();fd.set('id',id);fd.set('t',t);fetch('api/vue.php',{method:'POST',body:fd,keepalive:true}).catch(function(){})}catch(e){}}
+    window.hcRpc('compter_vue',{p_id:id,p_t:t},'v_'+id+'_'+t);}
   var obs=null,minu={};
   function suivre(){
     if(admV||!('IntersectionObserver' in window))return;
@@ -757,7 +765,7 @@ footer nav.fn a{border:0;padding:0}
     var adm=false;try{adm=localStorage.getItem('hc_admin')==='1'}catch(e){}
     if(!adm&&window.fetch){
       var pg=(location.pathname.split('/').pop()||'index').replace(/\.html$/,'')||'index';
-      fetch('api/visite.php?p='+encodeURIComponent(pg),{method:'POST',keepalive:true}).catch(function(){});
+      window.hcRpc('compter_visite',{p_page:pg},'p_'+pg);
     }
   }catch(e){}
 
