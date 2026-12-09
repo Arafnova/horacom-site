@@ -13,7 +13,7 @@ body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif
 h1,h2{font-family:Georgia,"Times New Roman",serif;font-weight:500;color:var(--ardoise);margin:0 0 .4em}
 header{background:var(--ardoise);color:#fff;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:10px}
 header b{letter-spacing:.14em;font-size:14px}
-header button{background:transparent;color:#fff;border:1px solid #ffffff66}
+header button,header .lien-site{background:transparent;color:#fff;border:1px solid #ffffff66;text-decoration:none;font-size:14px;padding:7px 12px}
 main{max-width:860px;margin:0 auto;padding:18px}
 .carte{background:#fff;border:1px solid var(--ligne);border-radius:10px;padding:18px;margin-bottom:16px}
 label{display:block;font-weight:600;margin:14px 0 5px;font-size:14px}
@@ -54,7 +54,7 @@ table.st th{border-top:0;color:#5B6670;font-weight:600;font-size:13px}
 </style>
 </head>
 <body>
-<header><b>HORACOM · ESPACE BIENS</b><button id="btn-out" class="cache">Déconnexion</button></header>
+<header><b>HORACOM · ESPACE BIENS</b><div class="act" id="menu"><a class="btn lien-site" href="/" target="_blank" rel="noopener">Voir le site ↗</a><button id="btn-mdp" class="cache">Mot de passe</button><button id="btn-out" class="cache">Déconnexion</button></div></header>
 <main>
   <div id="msg"></div>
 
@@ -65,6 +65,7 @@ table.st th{border-top:0;color:#5B6670;font-weight:600;font-size:13px}
     <label for="pw">Mot de passe</label>
     <input type="password" id="pw" autocomplete="current-password">
     <p><button class="p" id="btn-in">Se connecter</button></p>
+    <p style="margin:0"><a href="#" id="lien-oubli" style="color:var(--ardoise);font-size:14px">Mot de passe oublié ?</a></p>
   </section>
 
   <section id="v-liste" class="cache">
@@ -72,6 +73,18 @@ table.st th{border-top:0;color:#5B6670;font-weight:600;font-size:13px}
     <div class="carte" id="liste"></div>
   </section>
 
+
+
+  <section id="v-mdp" class="cache">
+    <div class="bar"><h1 style="margin:0">Changer mon mot de passe</h1><button id="btn-back3">← Retour</button></div>
+    <div class="carte">
+      <label for="mdp1" style="margin-top:0">Nouveau mot de passe <small>8 caractères minimum</small></label>
+      <input type="password" id="mdp1" autocomplete="new-password">
+      <label for="mdp2">Confirmer le nouveau mot de passe</label>
+      <input type="password" id="mdp2" autocomplete="new-password">
+      <p><button class="p" id="btn-mdp-ok">Enregistrer le mot de passe</button></p>
+    </div>
+  </section>
 
   <section id="v-stats" class="cache">
     <div class="bar"><h1 style="margin:0">Statistiques</h1><button id="btn-back2">← Retour</button></div>
@@ -147,7 +160,7 @@ var biens = [], cur = null, photos = [];   // photos : {url, fichier?, retire}
 
 function msg(t, type){ $('msg').innerHTML = t ? '<div class="msg '+(type||'ok')+'">'+esc(t)+'</div>' : ''; if(t) window.scrollTo(0,0) }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]}) }
-function vue(n){ ['v-login','v-liste','v-form','v-stats'].forEach(function(v){ $(v).classList.toggle('cache', v!==n) }); $('btn-out').classList.toggle('cache', n==='v-login') }
+function vue(n){ ['v-login','v-liste','v-form','v-stats','v-mdp'].forEach(function(v){ $(v).classList.toggle('cache', v!==n) }); $('btn-out').classList.toggle('cache', n==='v-login'); $('btn-mdp').classList.toggle('cache', n==='v-login') }
 function prixFmt(n){ return Number(n||0).toLocaleString('fr-FR').replace(/\u202f/g,' ')+' FCFA' }
 
 /* ---- Connexion ---- */
@@ -162,7 +175,7 @@ $('btn-out').onclick = async function(){ await sb.auth.signOut(); vue('v-login')
 
 async function demarrer(){
   var s = await sb.auth.getSession();
-  if(s.data.session){ try{localStorage.setItem('hc_admin','1')}catch(e){} charger() } else vue('v-login');
+  if(s.data.session){ try{localStorage.setItem('hc_admin','1')}catch(e){} if(recup){ vue('v-mdp'); msg('Choisissez votre nouveau mot de passe.') } else charger() } else vue('v-login');
 }
 
 /* ---- Liste ---- */
@@ -179,6 +192,9 @@ function afficher(){
       +'<div class="inf"><b>'+esc(d.t&&d.t.fr)+'<span class="pastille '+(b.publie?'on':'off')+'">'+(b.publie?'visible':'masqué')+'</span></b>'
       +'<span>'+esc(d.loc)+' · '+prixFmt(d.prix)+(d.mode==='location'?' (location)':'')+'</span></div>'
       +'<div class="act"><button data-a="edit" data-id="'+esc(b.id)+'">Modifier</button>'
+      +'<button data-a="voir" data-id="'+esc(b.id)+'">Voir</button>'
+      +'<button data-a="part" data-id="'+esc(b.id)+'">Partager</button>'
+      +'<button data-a="lien" data-id="'+esc(b.id)+'">Copier le lien</button>'
       +'<button data-a="tog" data-id="'+esc(b.id)+'">'+(b.publie?'Masquer':'Afficher')+'</button>'
       +'<button class="d" data-a="del" data-id="'+esc(b.id)+'">Supprimer</button></div></div>';
   }).join('');
@@ -187,6 +203,17 @@ $('liste').onclick = async function(e){
   var bt = e.target.closest('button'); if(!bt) return;
   var id = bt.dataset.id, b = biens.find(function(x){return x.id===id});
   if(bt.dataset.a==='edit') ouvrirForm(b);
+  if(bt.dataset.a==='voir') window.open('/biens.html?id='+encodeURIComponent(id),'_blank');
+  if(bt.dataset.a==='part'){
+    var u0='https://horacom.co/b/'+id;
+    if(navigator.share){ try{ await navigator.share({url:u0}) }catch(e){} }
+    else { try{ await navigator.clipboard.writeText(u0); msg('Lien copié : '+u0) }catch(e){ window.prompt('Copiez ce lien :',u0) } }
+  }
+  if(bt.dataset.a==='lien'){
+    var u='https://horacom.co/b/'+id;
+    try{ await navigator.clipboard.writeText(u); msg('Lien copié : '+u+' (actif quelques minutes après la publication)') }
+    catch(e){ window.prompt('Copiez ce lien :',u) }
+  }
   if(bt.dataset.a==='tog'){
     var r = await sb.from('biens').update({publie:!b.publie}).eq('id',id);
     if(r.error) msg('Erreur : '+r.error.message,'err'); else { msg(b.publie?'Bien masqué.':'Bien visible sur le site.'); charger() }
@@ -291,7 +318,7 @@ $('f').onsubmit = async function(e){
     var vf=$('video_file').files[0];
     if(vf && vf.size>52428800) throw new Error('La vidéo dépasse 50 Mo. Utilisez plutôt un lien YouTube.');
 
-    var id = cur ? cur.id : 'b'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+    var id = cur ? cur.id : Math.random().toString(36).slice(2,9);
     var ancien = cur ? cur.data : {};
 
     /* photos : envoi des nouvelles, suppression de celles retirées */
@@ -330,10 +357,34 @@ $('f').onsubmit = async function(e){
       : await sb.from('biens').insert({id:id, publie:true, data:data});
     if(r.error) throw new Error(r.error.message);
     if(aSupprimer.length) await sb.storage.from(BUCKET).remove(aSupprimer);
-    msg(cur?'Bien modifié.':'Bien ajouté. Il est visible sur le site.');
+    msg(cur?'Bien modifié.':'Bien ajouté. Il est visible sur le site. Son lien de partage sera actif dans une dizaine de minutes.');
     await charger();
   }catch(err){ msg(err.message||'Une erreur est survenue.','err') }
   btn.disabled=false; btn.textContent='Enregistrer';
+};
+
+/* ---- Mot de passe ---- */
+var recup = /type=recovery/.test(location.hash);
+sb.auth.onAuthStateChange(function(ev){ if(ev==='PASSWORD_RECOVERY'){ recup=true; vue('v-mdp'); msg('Choisissez votre nouveau mot de passe.') } });
+$('btn-mdp').onclick = function(){ msg(''); $('mdp1').value=$('mdp2').value=''; vue('v-mdp') };
+$('btn-back3').onclick = function(){ msg(''); charger() };
+$('btn-mdp-ok').onclick = async function(){
+  msg('');
+  var a=$('mdp1').value, b=$('mdp2').value;
+  if(a.length<8){ msg('Le mot de passe doit contenir au moins 8 caractères.','err'); return }
+  if(a!==b){ msg('Les deux mots de passe ne sont pas identiques.','err'); return }
+  var r = await sb.auth.updateUser({password:a});
+  if(r.error){ msg('Changement impossible : '+r.error.message,'err'); return }
+  recup=false; $('mdp1').value=$('mdp2').value='';
+  msg('Mot de passe modifié. Utilisez-le à votre prochaine connexion.');
+  charger();
+};
+$('lien-oubli').onclick = async function(e){
+  e.preventDefault(); msg('');
+  var mail=$('em').value.trim();
+  if(!mail){ msg('Saisissez d\'abord votre adresse e-mail, puis cliquez sur « Mot de passe oublié ».','err'); return }
+  var r = await sb.auth.resetPasswordForEmail(mail,{redirectTo:location.origin+'/admin.html'});
+  if(r.error) msg('Envoi impossible : '+r.error.message,'err'); else msg('Un e-mail de réinitialisation vient d\'être envoyé à '+mail+'. Pensez à vérifier les courriers indésirables.');
 };
 
 /* ---- Statistiques ---- */

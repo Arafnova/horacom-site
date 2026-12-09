@@ -522,7 +522,7 @@ footer nav.fn a{border:0;padding:0}
   var ICON='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.6"/></svg>';
   var PLAY='<svg width="10" height="10" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 1l11 6-11 6z" fill="currentColor"/></svg>';
   function shareMsg(b){var d=b.desc?T(b.desc):'';d=d.trim();var m=d.match(/^[^.!?]*[.!?]?/);d=(m?m[0].trim():'');if(d.length>140){d=d.slice(0,140);d=d.slice(0,d.lastIndexOf(' ')).replace(/[,;:\s]+$/,'')+'…'}else if(d&&'.!?'.indexOf(d.slice(-1))<0)d+='.';
-    return (L==='en'?'Hello HORACOM, I am interested in your listing: ':'Bonjour HORACOM, je suis intéressé par votre annonce : ')+T(b.t)+' - '+b.loc+(d?' : '+d:'.')+' (https://horacom.co/bien.php?id='+b.id+')'}
+    return (L==='en'?'Hello HORACOM, I am interested in your listing: ':'Bonjour HORACOM, je suis intéressé par votre annonce : ')+T(b.t)+' - '+b.loc+(d?' : '+d:'.')+' (https://horacom.co/b/'+b.id+')'}
   var SHR='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>';
   var CAM='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="2"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/></svg>';
   function fmt(n){return n.toLocaleString(L==='en'?'en-US':'fr-FR').replace(/ | /g,L==='en'?',':' ')}
@@ -700,9 +700,9 @@ footer nav.fn a{border:0;padding:0}
   /* ---------- Partage d'une annonce + mise en évidence ?id= ---------- */
   document.addEventListener('click',function(e){var bt=e.target.closest&&e.target.closest('[data-share]');if(!bt)return;
     var id=bt.getAttribute('data-share'),b=null;BIENS.forEach(function(x){if(x.id===id)b=x});if(!b)return;
-    var txt=shareMsg(b),url='https://horacom.co/bien.php?id='+encodeURIComponent(id);
-    var wa2=function(){window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank','noopener')};
-    if(navigator.share){navigator.share({text:txt}).catch(function(err){if(err&&err.name!=='AbortError')wa2()})}else wa2()});
+    var txt=shareMsg(b),url='https://horacom.co/b/'+encodeURIComponent(id);
+    var wa2=function(){window.open('https://wa.me/?text='+encodeURIComponent(url),'_blank','noopener')};
+    if(navigator.share){navigator.share({url:url}).catch(function(err){if(err&&err.name!=='AbortError')wa2()})}else wa2()});
   function cibler(){var m=location.search.match(/[?&]id=([\w-]+)/);if(!m)return;
     var c=document.querySelector('.bien[data-id="'+m[1]+'"]');if(!c||c.classList.contains('cible'))return;
     c.classList.add('cible');setTimeout(function(){c.scrollIntoView({behavior:'smooth',block:'center'})},250)}
