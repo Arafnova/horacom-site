@@ -338,6 +338,17 @@ nav a.on{border-bottom-color:#D61A32;color:var(--fg);font-weight:500}
 .sec.fin{padding-top:0}
 .plus{display:flex;justify-content:center;margin-top:40px}
 .rail.tout{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));overflow:visible;padding:0 72px 16px}
+/* Nos derniers biens : défilement automatique */
+#une-grille.defile{display:flex;gap:28px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+#une-grille.defile::-webkit-scrollbar{display:none}
+#une-grille.defile .bien{flex:0 0 calc((100% - 56px)/3);min-width:0;scroll-snap-align:start}
+@media(max-width:1000px){#une-grille.defile .bien{flex-basis:calc((100% - 28px)/2)}}
+@media(max-width:640px){#une-grille.defile{gap:18px}#une-grille.defile .bien{flex-basis:86%}}
+.une-nav{display:flex;align-items:center;justify-content:center;gap:16px;margin-top:26px}
+.une-nav button{width:46px;height:46px;border:1px solid var(--fg);background:transparent;color:var(--fg);font-size:22px;line-height:1;cursor:pointer;transition:background .2s,color .2s}
+.une-nav button:hover,.une-nav button:focus-visible{background:var(--fg);color:var(--bg)}
+.une-nav[hidden]{display:none}
+@media(prefers-reduced-motion:reduce){#une-grille.defile{scroll-behavior:auto}}
 .rail.tout figure{flex:none}
 .etapes{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:32px;margin-top:8px}
 .etapes div{border-top:2px solid #D61A32;padding-top:20px;display:flex;flex-direction:column;gap:10px}
@@ -604,6 +615,46 @@ footer nav.fn a{border:0;padding:0}
     var m=L==='en'?'Hello, I am looking for: '+(q||'a property')+'.':'Bonjour, je recherche : '+(q||'un bien')+'.';
     return '<h3 class="h" style="font-size:34px">'+tt+'</h3><p class="p">'+pp+'</p><div class="acts"><a href="'+wa(m)+'" target="_blank" rel="noopener" class="btn">'+(L==='en'?'ASK ON WHATSAPP':'DEMANDER SUR WHATSAPP')+'</a>'+(filtre?'<button type="button" class="lnk" id="reset">'+(L==='en'?'CLEAR THE SEARCH':'EFFACER LA RECHERCHE')+'</button>':'')+'</div>';
   }
+  /* Nos derniers biens : défilement automatique (pause au survol, au toucher, hors écran) */
+  var unTimer=null,unPause=false;
+  function defiler(){
+    var g=el.une;if(!g)return;
+    g.classList.add('defile');
+    var nav=$('une-nav');
+    if(!nav){
+      nav=document.createElement('div');nav.id='une-nav';nav.className='une-nav';
+      nav.innerHTML='<button type="button" id="une-p" aria-label="'+(L==='en'?'Previous':'Précédent')+'">\u2039</button><button type="button" id="une-s" aria-label="'+(L==='en'?'Next':'Suivant')+'">\u203A</button>';
+      g.parentNode.insertBefore(nav,g.nextSibling);
+    }
+    function pas(){var c=g.querySelector('.bien');if(!c)return 0;var gap=parseFloat(getComputedStyle(g).columnGap||getComputedStyle(g).gap)||0;return c.getBoundingClientRect().width+gap}
+    function deborde(){return g.scrollWidth>g.clientWidth+4}
+    function aller(d){
+      if(!deborde())return;
+      var fin=g.scrollLeft+g.clientWidth>=g.scrollWidth-4,debut=g.scrollLeft<=4;
+      if(d>0&&fin)g.scrollTo({left:0});
+      else if(d<0&&debut)g.scrollTo({left:g.scrollWidth});
+      else g.scrollBy({left:d*pas()});
+    }
+    nav.hidden=!deborde();
+    if(!g.__def){
+      g.__def=1;
+      document.addEventListener('click',function(e){
+        if(e.target.closest&&e.target.closest('#une-p')){aller(-1);unPause=true;setTimeout(function(){unPause=false},8000)}
+        else if(e.target.closest&&e.target.closest('#une-s')){aller(1);unPause=true;setTimeout(function(){unPause=false},8000)}
+      });
+      ['mouseenter','focusin','touchstart'].forEach(function(ev){g.addEventListener(ev,function(){unPause=true},{passive:true})});
+      ['mouseleave','focusout'].forEach(function(ev){g.addEventListener(ev,function(){unPause=false})});
+      g.addEventListener('touchend',function(){setTimeout(function(){unPause=false},6000)},{passive:true});
+      window.addEventListener('resize',function(){var n=$('une-nav');if(n)n.hidden=!deborde()});
+    }
+    clearInterval(unTimer);
+    if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    unTimer=setInterval(function(){
+      if(unPause||document.hidden||!deborde())return;
+      var r=g.getBoundingClientRect();if(r.bottom<0||r.top>window.innerHeight)return;
+      aller(1);
+    },4500);
+  }
   function rendre(){
     var liste=BIENS.filter(ok),t=el.tri?el.tri.value:'recent';
     liste.sort(function(a,b){
@@ -620,9 +671,10 @@ footer nav.fn a{border:0;padding:0}
         el.vide.innerHTML=videHTML(filtre);el.vide.style.display='flex'}
     }
     if(el.une){
-      var une=BIENS.slice().sort(function(a,b){return a.ord-b.ord}).slice(0,3);
+      var une=BIENS.slice().sort(function(a,b){return a.ord-b.ord}).slice(0,8);
       el.une.innerHTML=une.map(carte).join('');
       var bloc=$('une');if(bloc&&!une.length)bloc.style.display='none';
+      if(une.length)defiler();
     }
   }
   if(el.grille&&el.cat){
