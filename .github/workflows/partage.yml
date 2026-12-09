@@ -1,0 +1,110 @@
+name: Pages de partage des biens
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+jobs:
+  generer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generer les pages de partage
+        run: |
+          python3 - <<'PY'
+          import json, os, re, sys, html, urllib.request
+
+          SB = 'https://lxipwktkptzzrhmvwxll.supabase.co'
+          KEY = 'sb_publishable_LyLUi-RoIL0b5BdqRjTVDg_7__NJa1B'
+          BASE = 'https://horacom.co'
+
+          req = urllib.request.Request(
+              SB + '/rest/v1/biens?select=id,data&publie=eq.true',
+              headers={'apikey': KEY, 'Authorization': 'Bearer ' + KEY})
+          try:
+              rows = json.load(urllib.request.urlopen(req, timeout=30))
+          except Exception as err:
+              print('Lecture impossible :', err)
+              sys.exit(1)
+
+          def e(x):
+              return html.escape(str(x), quote=True)
+
+          os.makedirs('b', exist_ok=True)
+          faits = set()
+          for r in rows:
+              i = str(r.get('id', ''))
+              if not re.fullmatch(r'[A-Za-z0-9_-]{1,60}', i):
+                  continue
+              d = r.get('data') or {}
+              t = (d.get('t') or {}).get('fr') or 'HORACOM Executive Homes Realty'
+              loc = d.get('loc') or ''
+              titre = (t + ' - ' + loc).strip(' -')
+              desc = ((d.get('desc') or {}).get('fr') or '').strip()
+              if not desc:
+                  desc = 'Immobilier premium au Bénin : terrains, villas, appartements, locations.'
+              try:
+                  prix = int(d.get('prix') or 0)
+              except Exception:
+                  prix = 0
+              if prix > 0:
+                  desc = format(prix, ',').replace(',', ' ') + ' FCFA - ' + desc
+              desc = desc[:200]
+              imgs = d.get('imgs') or []
+              img = d.get('img') or (imgs[0] if imgs else '') or ''
+              if not img:
+                  img = BASE + '/assets/og-logo.png'
+              elif not re.match(r'^https?://', img):
+                  img = BASE + '/' + img.lstrip('/')
+              page = BASE + '/b/' + i + '.html'
+              cible = '/biens.html?id=' + i
+              contenu = (
+                  '<!doctype html>\n<html lang="fr"><head><meta charset="utf-8">'
+                  '<meta name="viewport" content="width=device-width,initial-scale=1">'
+                  '<title>' + e(titre) + '</title>\n'
+                  '<meta name="robots" content="noindex">\n'
+                  '<meta property="og:type" content="website">'
+                  '<meta property="og:site_name" content="HORACOM">'
+                  '<meta property="og:locale" content="fr_FR">\n'
+                  '<meta property="og:title" content="' + e(titre) + '">'
+                  '<meta property="og:description" content="' + e(desc) + '">\n'
+                  '<meta property="og:image" content="' + e(img) + '">'
+                  '<meta property="og:image:secure_url" content="' + e(img) + '">\n'
+                  '<meta property="og:url" content="' + e(page) + '">'
+                  '<link rel="canonical" href="' + e(page) + '">\n'
+                  '<meta name="twitter:card" content="summary_large_image">'
+                  '<meta name="twitter:title" content="' + e(titre) + '">'
+                  '<meta name="twitter:image" content="' + e(img) + '">\n'
+                  '<noscript><meta http-equiv="refresh" content="0;url=' + e(cible) + '"></noscript>\n'
+                  '<script>location.replace(' + json.dumps(cible) + ')</script>\n'
+                  '</head><body><a href="' + e(cible) + '">' + e(titre) + '</a></body></html>\n')
+              with open('b/' + i + '.html', 'w', encoding='utf-8') as f:
+                  f.write(contenu)
+              faits.add(i + '.html')
+
+          for nom in os.listdir('b'):
+              if nom.endswith('.html') and nom not in faits:
+                  os.remove(os.path.join('b', nom))
+          print(len(faits), 'page(s) de partage')
+          PY
+
+      - name: Enregistrer et relancer la publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "horacom-bot"
+          git config user.email "horacom-bot@users.noreply.github.com"
+          git add -A b
+          if git diff --cached --quiet; then
+            echo "Rien a changer"
+            exit 0
+          fi
+          git commit -m "Pages de partage mises a jour"
+          git push
+          gh api -X POST "repos/${{ github.repository }}/pages/builds" || true
